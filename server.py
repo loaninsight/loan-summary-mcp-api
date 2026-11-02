@@ -599,8 +599,18 @@ def fetch_users_by_country_from_db() -> dict[str, Any]:
     users: dict[str, set[str]] = defaultdict(set)
     loans: dict[str, int] = defaultdict(int)
 
+    # Caption totals match Quick Looks: registered accounts and all loan rows.
+    # Country chips still come from loans that map to a region/denom/state.
     with psycopg2.connect(DATABASE_URL, cursor_factory=RealDictCursor) as connection:
         with connection.cursor() as cursor:
+            total_users = _scalar_count(
+                cursor,
+                connection,
+                "SELECT COUNT(*) as count FROM user_account_info",
+            )
+            total_loans = _scalar_count(
+                cursor, connection, "SELECT COUNT(*) as count FROM loan"
+            )
             cursor.execute(
                 """
                 SELECT region, st, loan_denom, email, loan_id
@@ -629,8 +639,8 @@ def fetch_users_by_country_from_db() -> dict[str, Any]:
     return {
         "success": True,
         "source": "postgres-database",
-        "totalUsers": sum(item["userCount"] for item in countries),
-        "totalLoans": sum(item["loanCount"] for item in countries),
+        "totalUsers": total_users,
+        "totalLoans": total_loans,
         "countries": countries,
     }
 

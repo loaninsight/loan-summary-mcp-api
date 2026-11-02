@@ -51,7 +51,7 @@ curl https://loan-summary-mcp-api-5f08d324cefc.herokuapp.com/api/system/stats
 
 ## 4. Users by country (global map)
 
-Unique users (distinct email, else loan id) grouped by mapped country.
+`totalUsers` / `totalLoans` match Quick Looks (`user_account_info` and `loan` row counts). Country chips still group distinct emails on mapped loans.
 
 ```
 GET /api/users/by-country
@@ -63,6 +63,8 @@ curl https://loan-summary-mcp-api-5f08d324cefc.herokuapp.com/api/users/by-countr
 
 | Field | Description |
 |---|---|
+| `totalUsers` | Rows in `user_account_info` (same as Quick Looks Active Users) |
+| `totalLoans` | Rows in `loan` (same as Loans Analyzed) |
 | `countries[].country` | Display name |
 | `countries[].iso3` / `isoNumeric` | ISO codes for choropleth matching (`EUR` is a Europe marker) |
 | `countries[].userCount` | Distinct users |
