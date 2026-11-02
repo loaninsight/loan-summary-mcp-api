@@ -49,7 +49,26 @@ curl https://loan-summary-mcp-api-5f08d324cefc.herokuapp.com/api/system/stats
 | `stats.loansAnalyzed` | Rows in `loan` |
 | `stats.topLoanCount` / `topLoanName` | Most common `loan.loan_type` |
 
-## 4. Loan summary (main test endpoint)
+## 4. Users by country (global map)
+
+Unique users (distinct email, else loan id) grouped by mapped country.
+
+```
+GET /api/users/by-country
+```
+
+```bash
+curl https://loan-summary-mcp-api-5f08d324cefc.herokuapp.com/api/users/by-country
+```
+
+| Field | Description |
+|---|---|
+| `countries[].country` | Display name |
+| `countries[].iso3` / `isoNumeric` | ISO codes for choropleth matching (`EUR` is a Europe marker) |
+| `countries[].userCount` | Distinct users |
+| `countries[].loanCount` | Loans in that country |
+
+## 5. Loan summary (main test endpoint)
 
 Returns all existing loans + summary totals for a user.
 
@@ -96,6 +115,7 @@ Marketing site charts call:
 GET /api/loans/summary?email=all
 GET /api/users/activity
 GET /api/system/stats
+GET /api/users/by-country
 ```
 
 CORS is enabled for `www.loaninsight.online` so the React frontend can `fetch` this endpoint from the browser (same pattern as `LoanWebService.java` HTTP calls, but client-side).

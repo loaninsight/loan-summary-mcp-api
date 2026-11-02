@@ -72,8 +72,8 @@ mcp = FastMCP(
     "Loan Calculator MCP",
     instructions=(
         "MCP server for the LoanCalculator website. Use these tools to check site "
-        "health, fetch loan summaries, user activity, system stats, call loan "
-        "microservices, and fetch ticker data."
+        "health, fetch loan summaries, user activity, system stats, users by "
+        "country, call loan microservices, and fetch ticker data."
     ),
 )
 
@@ -519,6 +519,135 @@ async def system_stats_api(_: Request) -> JSONResponse:
         return JSONResponse({"success": False, "message": str(exc)}, status_code=500)
 
 
+_COUNTRY_META = {
+    "USA": {"country": "United States", "iso3": "USA", "isoNumeric": "840"},
+    "IND": {"country": "India", "iso3": "IND", "isoNumeric": "356"},
+    "CAN": {"country": "Canada", "iso3": "CAN", "isoNumeric": "124"},
+    "GBR": {"country": "United Kingdom", "iso3": "GBR", "isoNumeric": "826"},
+    "MEX": {"country": "Mexico", "iso3": "MEX", "isoNumeric": "484"},
+    "JPN": {"country": "Japan", "iso3": "JPN", "isoNumeric": "392"},
+    "CHN": {"country": "China", "iso3": "CHN", "isoNumeric": "156"},
+    "EUR": {
+        "country": "Europe",
+        "iso3": "EUR",
+        "isoNumeric": None,
+        "lng": 10.0,
+        "lat": 50.0,
+    },
+}
+
+_REGION_TO_ISO3 = {
+    "usa": "USA",
+    "us": "USA",
+    "united states": "USA",
+    "india": "IND",
+    "can": "CAN",
+    "canada": "CAN",
+    "cad": "CAN",
+    "brunswicks": "CAN",
+    "uk": "GBR",
+    "united kingdom": "GBR",
+    "euro": "EUR",
+    "europe": "EUR",
+    "mex": "MEX",
+    "mexico": "MEX",
+    "japan": "JPN",
+    "china": "CHN",
+}
+
+_DENOM_TO_ISO3 = {
+    "INR": "IND",
+    "USD": "USA",
+    "CAN$": "CAN",
+    "CAD": "CAN",
+    "UKPOUND": "GBR",
+    "GBP": "GBR",
+    "EURO": "EUR",
+    "EUR": "EUR",
+    "MEXPESO": "MEX",
+}
+
+_CANADIAN_STATES = {
+    "ontario",
+    "quebec",
+    "british columbia",
+    "bc",
+    "alberta",
+    "manitoba",
+    "saskatchewan",
+    "nova scotia",
+    "new brunswick",
+    "newfoundland",
+    "brunswicks",
+}
+
+
+def _iso3_for_loan(region: str, state: str, denom: str) -> str | None:
+    region_key = (region or "").strip().lower()
+    if region_key in _REGION_TO_ISO3:
+        return _REGION_TO_ISO3[region_key]
+    state_key = (state or "").strip().lower()
+    if state_key in _CANADIAN_STATES:
+        return "CAN"
+    denom_key = (denom or "").upper().replace(" ", "")
+    return _DENOM_TO_ISO3.get(denom_key)
+
+
+def fetch_users_by_country_from_db() -> dict[str, Any]:
+    _require_database()
+
+    users: dict[str, set[str]] = defaultdict(set)
+    loans: dict[str, int] = defaultdict(int)
+
+    with psycopg2.connect(DATABASE_URL, cursor_factory=RealDictCursor) as connection:
+        with connection.cursor() as cursor:
+            cursor.execute(
+                """
+                SELECT region, st, loan_denom, email, loan_id
+                FROM loan
+                """
+            )
+            rows = cursor.fetchall()
+
+    for row in rows:
+        iso3 = _iso3_for_loan(row.get("region"), row.get("st"), row.get("loan_denom"))
+        if not iso3:
+            continue
+        email = (row.get("email") or "").strip().lower()
+        user_key = email or f"loan:{row.get('loan_id')}"
+        users[iso3].add(user_key)
+        loans[iso3] += 1
+
+    countries = []
+    for iso3, user_keys in users.items():
+        meta = dict(_COUNTRY_META[iso3])
+        meta["userCount"] = len(user_keys)
+        meta["loanCount"] = loans[iso3]
+        countries.append(meta)
+
+    countries.sort(key=lambda item: item["userCount"], reverse=True)
+    return {
+        "success": True,
+        "source": "postgres-database",
+        "totalUsers": sum(item["userCount"] for item in countries),
+        "totalLoans": sum(item["loanCount"] for item in countries),
+        "countries": countries,
+    }
+
+
+@mcp.tool()
+async def get_users_by_country() -> dict[str, Any]:
+    """Return unique user counts by country for the marketing global map."""
+    return fetch_users_by_country_from_db()
+
+
+async def users_by_country_api(_: Request) -> JSONResponse:
+    try:
+        return JSONResponse(fetch_users_by_country_from_db())
+    except Exception as exc:
+        return JSONResponse({"success": False, "message": str(exc)}, status_code=500)
+
+
 async def health(_: Request) -> JSONResponse:
     database_configured = bool(DATABASE_URL)
     database_host = None
@@ -534,6 +663,7 @@ async def health(_: Request) -> JSONResponse:
                 "loan_summary": "/api/loans/summary?email=USER_EMAIL_OR_all",
                 "user_activity": "/api/users/activity",
                 "system_stats": "/api/system/stats",
+                "users_by_country": "/api/users/by-country",
                 "mcp": "/mcp",
             },
             "website": LOANCALCULATOR_BASE_URL,
@@ -588,6 +718,7 @@ app = Starlette(
         Route("/api/loans/summary", loan_summary_api, methods=["GET"]),
         Route("/api/users/activity", user_activity_api, methods=["GET"]),
         Route("/api/system/stats", system_stats_api, methods=["GET"]),
+        Route("/api/users/by-country", users_by_country_api, methods=["GET"]),
         Mount("/", app=mcp_app),
     ],
     middleware=[
