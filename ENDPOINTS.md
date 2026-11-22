@@ -108,6 +108,7 @@ curl "https://loan-summary-mcp-api-5f08d324cefc.herokuapp.com/api/loans/summary?
 | `MICROSERVICE_GUEST_PASSWORD` | guest machine password (must be set on Heroku) |
 | `TICKER_ML_API_ENDPOINT` | `https://ml-rec-74e65f711ec7.herokuapp.com` |
 | `CORS_ALLOW_ORIGINS` | optional; defaults include `https://www.loaninsight.online` |
+| `SERVER_API_KEY` | required for `/mcp` clients (`X-API-Key` or `Authorization: Bearer`). Not used by the React site. |
 
 ## Browser / React usage
 
@@ -120,7 +121,17 @@ GET /api/system/stats
 GET /api/users/by-country
 ```
 
-CORS is enabled for `www.loaninsight.online` so the React frontend can `fetch` this endpoint from the browser (same pattern as `LoanWebService.java` HTTP calls, but client-side).
+CORS is enabled for `www.loaninsight.online` so the React frontend can `fetch` these REST endpoints from the browser. Do **not** put `SERVER_API_KEY` in Vite/`VITE_*` — it would ship in public JS.
+
+## MCP clients
+
+When `SERVER_API_KEY` is set, `/mcp` requires:
+
+```
+X-API-Key: <the Heroku config value>
+```
+
+or `Authorization: Bearer <the Heroku config value>`. `/health` and `/api/*` stay open for the marketing site.
 
 ## GitHub repo
 

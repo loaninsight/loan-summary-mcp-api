@@ -15,6 +15,8 @@ from starlette.middleware.cors import CORSMiddleware
 from starlette.requests import Request
 from starlette.responses import JSONResponse
 from starlette.routing import Mount, Route
+from starlette.middleware.base import BaseHTTPMiddleware
+import hmac
 
 LOANCALCULATOR_BASE_URL = os.getenv(
     "LOANCALCULATOR_BASE_URL",
@@ -34,6 +36,8 @@ MICROSERVICE_GUEST_USERNAME = os.getenv(
     "guestMachineUser@ayushisoftware.com",
 )
 MICROSERVICE_GUEST_PASSWORD = os.getenv("MICROSERVICE_GUEST_PASSWORD", "")
+# MCP clients must send this. React marketing REST stays on CORS only.
+SERVER_API_KEY = os.getenv("SERVER_API_KEY", "")
 
 LOAN_COLUMNS = """
     loan_id,
@@ -658,6 +662,46 @@ async def users_by_country_api(_: Request) -> JSONResponse:
         return JSONResponse({"success": False, "message": str(exc)}, status_code=500)
 
 
+
+class APIKeyMiddleware(BaseHTTPMiddleware):
+    """Require SERVER_API_KEY on /mcp. Browser REST (/api/...) is CORS-only."""
+
+    async def dispatch(self, request: Request, call_next):
+        if request.method == "OPTIONS":
+            return await call_next(request)
+        path = request.url.path
+        if path in ("/", "/health") or path.startswith("/api/"):
+            return await call_next(request)
+        if not SERVER_API_KEY:
+            return await call_next(request)
+
+        api_key = request.headers.get("X-API-Key") or ""
+        if not api_key:
+            auth_header = request.headers.get("Authorization", "")
+            if auth_header.startswith("Bearer "):
+                api_key = auth_header[7:].strip()
+
+        if not _api_key_matches(api_key):
+            return JSONResponse(
+                {"success": False, "message": "Unauthorized: Invalid or missing API key"},
+                status_code=401,
+            )
+        return await call_next(request)
+
+
+def _api_key_matches(provided: str) -> bool:
+    expected = SERVER_API_KEY
+    if not provided or not expected:
+        return False
+    provided_b = provided.encode("utf-8")
+    expected_b = expected.encode("utf-8")
+    digest = hmac.compare_digest
+    if len(provided_b) != len(expected_b):
+        digest(expected_b, expected_b)
+        return False
+    return digest(provided_b, expected_b)
+
+
 async def health(_: Request) -> JSONResponse:
     database_configured = bool(DATABASE_URL)
     database_host = None
@@ -735,9 +779,10 @@ app = Starlette(
         Middleware(
             CORSMiddleware,
             allow_origins=CORS_ORIGINS,
-            allow_methods=["GET", "OPTIONS"],
-            allow_headers=["*"],
-        )
+            allow_methods=["GET", "POST", "OPTIONS"],
+            allow_headers=["*", "X-API-Key", "Authorization"],
+        ),
+        Middleware(APIKeyMiddleware),
     ],
 )
 

@@ -30,11 +30,16 @@ heroku config:set \
 
 ## Cursor MCP config
 
+Set `SERVER_API_KEY` on Heroku. Do not put that key in the React `VITE_*` env.
+
 ```json
 {
   "mcpServers": {
     "loan-calculator": {
-      "url": "https://APP_NAME.herokuapp.com/mcp"
+      "url": "https://loan-summary-mcp-api-5f08d324cefc.herokuapp.com/mcp",
+      "headers": {
+        "X-API-Key": "YOUR_SERVER_API_KEY"
+      }
     }
   }
 }
