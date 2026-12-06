@@ -56,3 +56,9 @@ Or run:
 ```bash
 ./deploy-heroku.sh
 ```
+
+## AWS / ECS
+
+`Dockerfile` and `loan-summary-mcp-api-task.json` are for ECR + ECS. Put **`SERVER_API_KEY`** in AWS Secrets Manager and wire it on the ECS task (not in React / `VITE_*`). `/mcp` requires `X-API-Key`; `/health` and `/api/*` stay open for the marketing site.
+
+Do not use the older GitHub repo `loaninsight/python-mcp-server` — live code is **`loaninsight/loan-summary-mcp-api`**.

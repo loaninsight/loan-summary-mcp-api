@@ -1,0 +1,51 @@
+{
+  "family": "loan-summary-mcp-api",
+  "executionRoleArn": "arn:aws:iam::783094962132:role/us-east-1-lcis-dev-ECSTaskExecutionRole",
+  "networkMode": "awsvpc",
+  "requiresCompatibilities": ["FARGATE"],
+  "cpu": "512",
+  "memory": "1024",
+  "containerDefinitions": [
+    {
+      "name": "loan-summary-mcp-api",
+      "image": "783094962132.dkr.ecr.us-east-1.amazonaws.com/loan-summary-mcp-api:latest",
+      "essential": true,
+      "portMappings": [
+        {
+          "containerPort": 8000,
+          "hostPort": 8000,
+          "protocol": "tcp",
+          "name": "mcp-8000-tcp"
+        }
+      ],
+      "environment": [
+        { "name": "PORT", "value": "8000" },
+        { "name": "LOANCALCULATOR_BASE_URL", "value": "https://ayushiloancalculatorapp.herokuapp.com" },
+        { "name": "MICROSERVICE_HOST_URL", "value": "https://ayushiloancalculatorappws.herokuapp.com" },
+        { "name": "TICKER_ML_API_ENDPOINT", "value": "https://ml-rec-74e65f711ec7.herokuapp.com" }
+      ],
+      "secrets": [
+        { "name": "SERVER_API_KEY", "valueFrom": "arn:aws:secretsmanager:us-east-1:783094962132:secret:loan-summary-mcp-api/SERVER_API_KEY" },
+        { "name": "DATABASE_URL", "valueFrom": "arn:aws:secretsmanager:us-east-1:783094962132:secret:loan-summary-mcp-api/DATABASE_URL" },
+        { "name": "MICROSERVICE_GUEST_USERNAME", "valueFrom": "arn:aws:secretsmanager:us-east-1:783094962132:secret:loan-summary-mcp-api/MICROSERVICE_GUEST_USERNAME" },
+        { "name": "MICROSERVICE_GUEST_PASSWORD", "valueFrom": "arn:aws:secretsmanager:us-east-1:783094962132:secret:loan-summary-mcp-api/MICROSERVICE_GUEST_PASSWORD" }
+      ],
+      "logConfiguration": {
+        "logDriver": "awslogs",
+        "options": {
+          "awslogs-group": "/ecs/us-east-1-loan-summary-mcp-api",
+          "awslogs-create-group": "true",
+          "awslogs-region": "us-east-1",
+          "awslogs-stream-prefix": "mcp-api"
+        }
+      },
+      "healthCheck": {
+        "command": ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health')\" || exit 1"],
+        "interval": 30,
+        "timeout": 5,
+        "retries": 3,
+        "startPeriod": 40
+      }
+    }
+  ]
+}
