@@ -531,6 +531,7 @@ _COUNTRY_META = {
     "MEX": {"country": "Mexico", "iso3": "MEX", "isoNumeric": "484"},
     "JPN": {"country": "Japan", "iso3": "JPN", "isoNumeric": "392"},
     "CHN": {"country": "China", "iso3": "CHN", "isoNumeric": "156"},
+    "AUS": {"country": "Australia", "iso3": "AUS", "isoNumeric": "36"},
     "EUR": {
         "country": "Europe",
         "iso3": "EUR",
@@ -557,6 +558,9 @@ _REGION_TO_ISO3 = {
     "mexico": "MEX",
     "japan": "JPN",
     "china": "CHN",
+    "australia": "AUS",
+    "aus": "AUS",
+    "au": "AUS",
 }
 
 _DENOM_TO_ISO3 = {
@@ -569,6 +573,23 @@ _DENOM_TO_ISO3 = {
     "EURO": "EUR",
     "EUR": "EUR",
     "MEXPESO": "MEX",
+    "AUD": "AUS",
+    "AUS$": "AUS",
+    "AU$": "AUS",
+}
+
+_AUSTRALIAN_STATES = {
+    "new south wales",
+    "nsw",
+    "victoria",
+    "queensland",
+    "qld",
+    "western australia",
+    "south australia",
+    "tasmania",
+    "tas",
+    "australian capital territory",
+    "northern territory",
 }
 
 _CANADIAN_STATES = {
@@ -593,6 +614,8 @@ def _iso3_for_loan(region: str, state: str, denom: str) -> str | None:
     state_key = (state or "").strip().lower()
     if state_key in _CANADIAN_STATES:
         return "CAN"
+    if state_key in _AUSTRALIAN_STATES:
+        return "AUS"
     denom_key = (denom or "").upper().replace(" ", "")
     return _DENOM_TO_ISO3.get(denom_key)
 
@@ -634,7 +657,10 @@ def fetch_users_by_country_from_db() -> dict[str, Any]:
 
     countries = []
     for iso3, user_keys in users.items():
-        meta = dict(_COUNTRY_META[iso3])
+        meta_src = _COUNTRY_META.get(iso3)
+        if not meta_src:
+            continue
+        meta = dict(meta_src)
         meta["userCount"] = len(user_keys)
         meta["loanCount"] = loans[iso3]
         countries.append(meta)
